@@ -117,6 +117,29 @@ class Orb:
                 self.y + 3.0 * math.cos(t * 1.15 + self.phase * 1.7))
 
 
+def bolt_points(x1, y1, x2, y2, seed, steps=7, jitter=5.0):
+    points = [(x1, y1)]
+    dx, dy = x2 - x1, y2 - y1
+    length = max(1.0, math.hypot(dx, dy))
+    nx, ny = -dy / length, dx / length
+    for i in range(1, steps):
+        progress = i / steps
+        wave = math.sin(seed * 1.7 + i * 2.41) * jitter
+        points.append((x1 + dx * progress + nx * wave,
+                       y1 + dy * progress + ny * wave))
+    points.append((x2, y2))
+    return points
+
+
+def draw_bolt(draw, x1, y1, x2, y2, color, alpha, seed, width=1):
+    points = bolt_points(x1, y1, x2, y2, seed)
+    draw.line(points, fill=color + (alpha,), width=width)
+    for i in range(1, len(points) - 1, 2):
+        x, y = points[i]
+        r = 1.5 if width > 1 else 1.0
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, alpha))
+
+
 class Worm:
     def __init__(self):
         self.x, self.y = W * 0.5, H * 0.62
@@ -318,6 +341,62 @@ def draw_orb_layer(orbs, t, color):
     return layer
 
 
+def draw_electric_layer(segs, head_col, core_col, t, flashes):
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    n = len(segs)
+    transform = max(0.0, math.sin(t * math.pi / 2.5)) ** 10
+    plasma = lerp_color(head_col, (255, 45, 216), transform)
+
+    # Fine discharges jump between alternating body segments.
+    for i in range(2, n - 2, 4):
+        x, y = segs[i]
+        px, py = segs[i + 1]
+        angle = math.atan2(py - y, px - x) + math.pi / 2
+        reach = 5 + 3 * math.sin(t * 4.0 + i)
+        ex = x + math.cos(angle) * reach
+        ey = y + math.sin(angle) * reach
+        draw_bolt(d, x, y, ex, ey, plasma, 155, t * 2 + i, 1)
+
+    # Fast, delicate arcs around the head make the creature feel charged.
+    hx, hy = segs[0]
+    for i in range(4):
+        angle = t * 1.8 + i * math.pi / 2 + math.sin(t + i) * 0.2
+        reach = 22 + 8 * math.sin(t * 2.4 + i)
+        draw_bolt(d, hx, hy, hx + math.cos(angle) * reach,
+                  hy + math.sin(angle) * reach, plasma, 170, t * 3 + i, 1)
+
+    # Small plasma sparks hover alongside the moving trail.
+    for i in range(3, n, 5):
+        x, y = segs[i]
+        phase = t * 3.0 + i * 1.9
+        sx = x + math.sin(phase) * 8
+        sy = y + math.cos(phase * 1.2) * 8
+        r = 1.2 + 0.7 * math.sin(phase * 1.8)
+        d.ellipse([sx - r, sy - r, sx + r, sy + r], fill=plasma + (180,))
+
+    # A restrained transformation pulse briefly shifts the electric signature.
+    if transform > 0.45:
+        halo = int(80 * transform)
+        d.ellipse([hx - 18, hy - 18, hx + 18, hy + 18],
+                  outline=plasma + (halo,), width=1)
+
+    # Orb consumption creates an expanding wave and radial electrical burst.
+    for flash_index, (fx, fy, age) in enumerate(flashes):
+        progress = age / 16
+        radius = 10 + age * 3.0
+        alpha = max(0, int(180 * (1 - progress)))
+        d.ellipse([fx - radius, fy - radius, fx + radius, fy + radius],
+                  outline=plasma + (alpha,), width=2)
+        for bolt_index in range(6):
+            angle = bolt_index * math.pi / 3 + flash_index
+            reach = radius + 16 + math.sin(age + bolt_index) * 4
+            draw_bolt(d, fx, fy, fx + math.cos(angle) * reach,
+                      fy + math.sin(angle) * reach, plasma, alpha, age + bolt_index, 1)
+
+    return layer
+
+
 def draw_particle_layer(particles):
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -469,7 +548,7 @@ def draw_underline_layer(color, t):
 # --------------------------------------------------------------- frame ----
 
 def render_frame(worm, orbs, particles, t, bg_cache, title_cache, subtitle_cache,
-                 underline_cache):
+                 underline_cache, eat_flash):
     name, head_col, core_col, glow_col = palette_at(t)
     frame = bg_cache.copy()
 
@@ -486,6 +565,10 @@ def render_frame(worm, orbs, particles, t, bg_cache, title_cache, subtitle_cache
             td.line([x1, y1, x2, y2], fill=lerp_color(core_col, (255, 255, 255), 0.25) + (a,),
                     width=2)
     frame = Image.alpha_composite(frame, trail_layer)
+
+    electric_layer = draw_electric_layer(worm.segments(), head_col, core_col, t, eat_flash)
+    frame = Image.alpha_composite(frame, electric_layer.filter(ImageFilter.GaussianBlur(4)))
+    frame = Image.alpha_composite(frame, electric_layer)
 
     # ---- orbs ----
     orb_layer = draw_orb_layer(orbs, t, head_col)
@@ -547,6 +630,7 @@ def main():
     frames = []
     dt = 1.0 / FPS
     eat_flash = []   # (x, y, age) flash rings on eat
+    eaten_total = 0
 
     for f in range(FRAMES):
         t = f * dt
@@ -557,6 +641,8 @@ def main():
             o = spawn_orb(t)
             orbs.append(o)
             alive.append(o)
+
+        name, head_col, core_col, glow_col = palette_at(t)
 
         # steer toward nearest orb
         if alive:
@@ -576,6 +662,7 @@ def main():
             if math.hypot(ox - worm.x, oy - worm.y) < EAT_DIST:
                 o.alive = False
                 worm.growth += 1
+                eaten_total += 1
                 for _ in range(26):
                     particles.append(Particle(ox, oy, head_col))
                 eat_flash.append([ox, oy, 0])
@@ -591,24 +678,11 @@ def main():
         eat_flash = [fl for fl in eat_flash if fl[2] < 16]
 
         # --- render ---
-        name, head_col, core_col, glow_col = palette_at(t)
-        frame = render_frame(worm, orbs, particles, t, bg_cache, title_cache,
-                             subtitle_cache, underline_cache)
-
-        # eat flash rings
-        if eat_flash:
-            fd = ImageDraw.Draw(frame)
-            for ox, oy, age in eat_flash:
-                rr = 8 + age * 3.2
-                a = max(0, int(160 * (1 - age / 16)))
-                fd.ellipse([ox - rr, oy - rr, ox + rr, oy + rr],
-                           outline=(255, 255, 255, a), width=2)
-
-        # NOTE: title/subtitle/underline caches use t=0 colors; recolor them
-        # per-frame for the palette rotation:
         title_cache = draw_title_layer(head_col, t)
         subtitle_cache = draw_subtitle_layer(head_col)
         underline_cache = draw_underline_layer(head_col, t)
+        frame = render_frame(worm, orbs, particles, t, bg_cache, title_cache,
+                             subtitle_cache, underline_cache, eat_flash)
 
         frames.append(frame.convert("RGB"))
 
@@ -643,6 +717,7 @@ def main():
 
     print("palette cycle check: t=0 color", palette_at(0)[1], " t=end color",
           palette_at(DURATION_SECONDS)[1])
+    print(f"orb consumption check: {eaten_total} orbs consumed")
 
 
 if __name__ == "__main__":
