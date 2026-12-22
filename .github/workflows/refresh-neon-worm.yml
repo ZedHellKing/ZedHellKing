@@ -1,0 +1,37 @@
+name: Refresh neon identity
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "github-profile/generate_animation.py"
+      - "github-profile/fonts/**"
+  schedule:
+    - cron: "17 3 1 * *"
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out profile
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install renderer
+        run: python -m pip install --upgrade Pillow
+
+      - name: Render neon worm
+        run: python github-profile/generate_animation.py
+
+      - name: Publish changed animation
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: refresh neon identity animation"
+          file_pattern: "github-profile/assets/zedhellking-worm.gif"
