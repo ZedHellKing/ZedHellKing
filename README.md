@@ -1,17 +1,14 @@
 <div align="center">
-  <a href="https://github.com/ZedHellKing">
-    <img src="./github-profile/assets/zedhellking-worm.gif" alt="ZEDHELLKING electric worm hunting energy orbs" width="1120" />
-  </a>
+  <h1>ZEDHELLKING</h1>
+  <p><strong>CYBERPUNK CONTRIBUTION SIGNAL</strong></p>
+  <p><code>BEYOND THE LIMITS.</code></p>
 
   <br />
-  <br />
 
-  <img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=700&size=20&duration=3000&pause=900&color=8FE9FF&center=true&vCenter=true&width=560&lines=CYBERPUNK+DIGITAL+IDENTITY;ENERGY+SIGNAL+DETECTED;BEYOND+THE+LIMITS." alt="Cyberpunk identity status" />
+  <img src="./github-profile/assets/zedhellking-contribution-grid.gif" alt="Animated GitHub-style contribution grid with a cyberpunk electric worm" width="1120" />
 
   <br />
-  <br />
-
-  <code>BUILD / EXPLORE / REPEAT</code>
+  <sub>53 WEEKS // 7 DAYS // LIVING ENERGY GRID // LOOP ACTIVE</sub>
 </div>
 
 <br />
@@ -24,15 +21,17 @@
 
 <br />
 
-## 01 / ZEDHELLKING
+## 01 / CONTRIBUTION SIGNAL
 
-> A living digital signature. The signal moves, finds energy, and keeps evolving.
+This is a custom animated recreation of the GitHub contribution heatmap, designed specifically for this profile. The cells use GitHub-inspired spacing, weekly columns, weekday rows, month markers, dark contribution levels, and brighter green activity states.
 
-## 02 / ELECTRIC WORM
+The grid is an embedded GIF so it renders on GitHub without JavaScript or custom CSS. The worm is not placed beside the activity graph: it lives inside the cells, moves between them, wakes them up, and leaves an electric trace behind.
 
-The creature above is a real animated GIF generated from a deterministic Python simulation for GitHub compatibility. It continuously hunts glowing orbs, consumes them in an electrical burst, grows its segmented body, and cycles through electric blue, neon purple, toxic green, blood red, plasma cyan, hot pink, and golden electricity.
+## 02 / CYBERPUNK WORM
 
-The renderer also layers plasma trails, segment discharges, lightning arcs, particle explosions, energy waves, and short transformation pulses into the animation. No JavaScript or custom CSS is required for the profile to render it.
+The creature continuously hunts randomly placed energy orbs across the grid. When it reaches one, the orb is consumed in a particle burst and expanding energy wave, the worm grows longer, and fresh targets enter the field.
+
+Its body, eyes, cells, plasma trail, lightning discharges, and orb effects cycle through neon green, electric blue, cyber purple, plasma cyan, blood red, hot pink, and golden electricity. Short transformation pulses shift the electric signature without overwhelming the contribution data.
 
 ## 03 / ABOUT ME
 
@@ -51,17 +50,12 @@ These are the languages and tools visible across my public work:
   <img src="https://img.shields.io/badge/Express-0D1117?style=for-the-badge&logo=express&logoColor=FFFFFF" alt="Express" />
 </div>
 
-## 05 / GITHUB ACTIVITY
+## 05 / ACTIVITY
+
+The animated grid above is the profile’s activity centerpiece. It is a visual recreation rather than GitHub’s native contribution data, so it stays expressive without presenting fabricated statistics.
 
 <div align="center">
-  <img src="https://github-readme-stats.vercel.app/api?username=ZedHellKing&show_icons=true&include_all_commits=true&count_private=true&hide_border=true&bg_color=0D1117&title_color=8FE9FF&text_color=9AA8B8&icon_color=C26BFF" alt="ZedHellKing GitHub statistics" width="49%" />
-  <img src="https://streak-stats.demolab.com?user=ZedHellKing&hide_border=true&background=0D1117&ring=8FE9FF&fire=FF4F70&currStreakLabel=8FE9FF&sideLabels=9AA8B8&dates=697586&currStreakNum=FFFFFF&sideNums=FFFFFF" alt="ZedHellKing contribution streak" width="49%" />
-</div>
-
-<br />
-
-<div align="center">
-  <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=ZedHellKing&layout=compact&langs_count=6&hide_border=true&bg_color=0D1117&title_color=8FE9FF&text_color=9AA8B8" alt="ZedHellKing language statistics" width="42%" />
+  <a href="https://github.com/ZedHellKing/ZedHellkingNew"><strong>OPEN THE PRIMARY SIGNAL →</strong></a>
 </div>
 
 ## 06 / CONTACT

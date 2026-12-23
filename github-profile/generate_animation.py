@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ZEDHELLKING — neon worm / snake identity banner.
+ZEDHELLKING — animated contribution-grid identity banner.
 
 Simulates a segmented neon worm that hunts glowing energy orbs, eats them
 (with particle bursts), grows longer, and cycles through a rotating neon
@@ -8,7 +8,7 @@ palette. The whole simulation is baked into a seamlessly looping GIF that
 renders natively on GitHub profile READMEs.
 
 Usage:
-    python3 generate_animation.py            # writes assets/zedhellking-worm.gif
+    python3 generate_animation.py            # writes assets/zedhellking-contribution-grid.gif
     python3 generate_animation.py --preview  # also writes a PNG of frame 0
 """
 
@@ -24,15 +24,21 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # ---------------------------------------------------------------- config ---
 
-W, H = 1120, 440
+W, H = 1120, 480
 FPS = 25
 DURATION_SECONDS = 10.0
 FRAMES = int(FPS * DURATION_SECONDS)          # 250 frames
 GIF_DURATION_MS = 40                          # per-frame delay -> 25 fps
-MAX_PALETTE_COLORS = 160                      # adaptive palette per animation
+MAX_PALETTE_COLORS = 96                       # adaptive palette per animation
 EASE = lambda t: t * t * (3 - 2 * t)          # smoothstep for color blending
 
 BG = (13, 17, 23)                             # GitHub dark #0D1117
+GRID_X, GRID_Y = 122, 230
+GRID_COLUMNS, GRID_ROWS = 53, 7
+CELL_SIZE, CELL_GAP = 13, 4
+CELL_STEP = CELL_SIZE + CELL_GAP
+GRID_RIGHT = GRID_X + GRID_COLUMNS * CELL_STEP - CELL_GAP
+GRID_BOTTOM = GRID_Y + GRID_ROWS * CELL_STEP - CELL_GAP
 
 # Rotating neon palette (name, head, core body, glow)
 PALETTE = [
@@ -49,6 +55,21 @@ FONT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "fonts", "Orbitron-Black.ttf")
 
 rng = random.Random(90210)  # fixed seed => deterministic, reproducible GIF
+
+
+def build_contribution_grid():
+    grid_rng = random.Random(2026)
+    levels = []
+    for _ in range(GRID_ROWS):
+        row = []
+        for _ in range(GRID_COLUMNS):
+            roll = grid_rng.random()
+            row.append(0 if roll < 0.55 else 1 if roll < 0.78 else 2 if roll < 0.91 else 3 if roll < 0.98 else 4)
+        levels.append(row)
+    return levels
+
+
+CONTRIBUTIONS = build_contribution_grid()
 
 # ------------------------------------------------------------- utilities ---
 
@@ -142,7 +163,7 @@ def draw_bolt(draw, x1, y1, x2, y2, color, alpha, seed, width=1):
 
 class Worm:
     def __init__(self):
-        self.x, self.y = W * 0.5, H * 0.62
+        self.x, self.y = GRID_X + GRID_COLUMNS * CELL_STEP * 0.5, GRID_Y + GRID_ROWS * CELL_STEP * 0.55
         self.angle = rng.uniform(0, 2 * math.pi)
         self.speed = 3.6
         self.base_speed = 3.6
@@ -150,6 +171,7 @@ class Worm:
         self.trail: list[tuple] = []   # (x, y) history
         self.turn_boost = 0.0
         self.wobble_phase = rng.uniform(0, 2 * math.pi)
+        self.cell_heat = {}
 
     @property
     def length(self):
@@ -173,20 +195,30 @@ class Worm:
         self.x += math.cos(self.angle) * self.speed
         self.y += math.sin(self.angle) * self.speed
 
-        # reflect softly off the edges so it never gets stuck or leaves
-        margin = 46
-        if self.x < margin:
-            self.x = margin
+        # reflect softly inside the contribution grid so the activity cells stay alive
+        left, right = GRID_X - 14, GRID_RIGHT + 14
+        top, bottom = GRID_Y - 14, GRID_BOTTOM + 14
+        if self.x < left:
+            self.x = left
             self.angle = math.pi - self.angle + rng.uniform(-0.25, 0.25)
-        elif self.x > W - margin:
-            self.x = W - margin
+        elif self.x > right:
+            self.x = right
             self.angle = math.pi - self.angle + rng.uniform(-0.25, 0.25)
-        if self.y < margin:
-            self.y = margin
+        if self.y < top:
+            self.y = top
             self.angle = -self.angle + rng.uniform(-0.25, 0.25)
-        elif self.y > H - margin:
-            self.y = H - margin
+        elif self.y > bottom:
+            self.y = bottom
             self.angle = -self.angle + rng.uniform(-0.25, 0.25)
+
+        for key in list(self.cell_heat):
+            self.cell_heat[key] *= 0.93
+            if self.cell_heat[key] < 0.03:
+                del self.cell_heat[key]
+        column = int((self.x - GRID_X) / CELL_STEP)
+        row = int((self.y - GRID_Y) / CELL_STEP)
+        if 0 <= column < GRID_COLUMNS and 0 <= row < GRID_ROWS:
+            self.cell_heat[(column, row)] = 1.0
 
         self.trail.append((self.x, self.y))
         if len(self.trail) > 2000:
@@ -397,6 +429,51 @@ def draw_electric_layer(segs, head_col, core_col, t, flashes):
     return layer
 
 
+def draw_contribution_grid_layer(worm, head_col, t):
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    label_font = ImageFont.truetype(FONT_PATH, 12)
+    month_font = ImageFont.truetype(FONT_PATH, 12)
+    levels = [(22, 28, 35), (12, 74, 39), (18, 112, 48), (37, 157, 62), (78, 211, 89)]
+
+    months = [(0, "DEC"), (5, "JAN"), (9, "FEB"), (14, "MAR"), (18, "APR"),
+              (23, "MAY"), (27, "JUN"), (32, "JUL"), (36, "AUG"), (41, "SEP"),
+              (45, "OCT"), (49, "NOV")]
+    for column, label in months:
+        d.text((GRID_X + column * CELL_STEP, GRID_Y - 28), label,
+               font=month_font, fill=(154, 166, 180, 210))
+
+    for row, label in ((0, "MON"), (2, "WED"), (4, "FRI")):
+        y = GRID_Y + row * CELL_STEP + 1
+        d.text((52, y), label, font=label_font, fill=(126, 140, 156, 210))
+
+    for row in range(GRID_ROWS):
+        for column in range(GRID_COLUMNS):
+            x = GRID_X + column * CELL_STEP
+            y = GRID_Y + row * CELL_STEP
+            heat = worm.cell_heat.get((column, row), 0.0)
+            base = levels[CONTRIBUTIONS[row][column]]
+            pulse = 0.5 + 0.5 * math.sin(t * 3.0 + column * 0.7 + row)
+            cell_col = lerp_color(base, head_col, min(1.0, heat * 0.72 + pulse * heat * 0.2))
+            d.rounded_rectangle([x, y, x + CELL_SIZE, y + CELL_SIZE], radius=2,
+                                fill=cell_col + (255,))
+            if heat > 0.06:
+                alpha = int(80 + min(160, heat * 160))
+                d.rounded_rectangle([x - 2, y - 2, x + CELL_SIZE + 2, y + CELL_SIZE + 2],
+                                    radius=3, outline=head_col + (alpha,), width=1)
+
+    legend_y = GRID_BOTTOM + 27
+    d.text((GRID_RIGHT - 120, legend_y + 1), "LESS", font=label_font,
+           fill=(126, 140, 156, 210))
+    for index, color in enumerate(levels):
+        x = GRID_RIGHT - 82 + index * CELL_STEP
+        d.rounded_rectangle([x, legend_y, x + CELL_SIZE, legend_y + CELL_SIZE],
+                            radius=2, fill=color + (255,))
+    d.text((GRID_RIGHT + 4, legend_y + 1), "MORE", font=label_font,
+           fill=(126, 140, 156, 210))
+    return layer
+
+
 def draw_particle_layer(particles):
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -515,7 +592,7 @@ def draw_subtitle_layer(color):
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     font = ImageFont.truetype(FONT_PATH, 17)
     d = ImageDraw.Draw(layer)
-    text = "C Y B E R   S N A K E   E N E R G Y   S Y S T E M S"
+    text = "C O N T R I B U T I O N   G R I D   //   L I V I N G   S I G N A L"
     bbox = d.textbbox((0, 0), text, font=font)
     tw = bbox[2] - bbox[0]
     tx = (W - tw) // 2 - bbox[0]
@@ -551,6 +628,10 @@ def render_frame(worm, orbs, particles, t, bg_cache, title_cache, subtitle_cache
                  underline_cache, eat_flash):
     name, head_col, core_col, glow_col = palette_at(t)
     frame = bg_cache.copy()
+
+    # ---- GitHub-style contribution grid ----
+    grid_layer = draw_contribution_grid_layer(worm, head_col, t)
+    frame = Image.alpha_composite(frame, grid_layer)
 
     # ---- worm trail (fading history path = motion blur field) ----
     trail_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -613,8 +694,10 @@ def main():
 
     def spawn_orb(t):
         margin = 70
-        return Orb(rng.uniform(margin, W - margin),
-                   rng.uniform(margin, H - margin), t)
+        column = rng.randrange(1, GRID_COLUMNS - 1)
+        row = rng.randrange(GRID_ROWS)
+        return Orb(GRID_X + column * CELL_STEP + CELL_SIZE / 2,
+                   GRID_Y + row * CELL_STEP + CELL_SIZE / 2, t)
 
     # pre-seed some orbs
     for _ in range(ORB_TARGET):
@@ -687,7 +770,7 @@ def main():
         frames.append(frame.convert("RGB"))
 
     # ---------------- encode GIF ----------------
-    out_path = os.path.join(assets, "zedhellking-worm.gif")
+    out_path = os.path.join(assets, "zedhellking-contribution-grid.gif")
     print(f"quantizing {len(frames)} frames ...")
     quanted = []
     for i, fr in enumerate(frames):
